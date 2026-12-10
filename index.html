@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Yukis Gewittersimulator – Gewittergeräusche zum Einschlafen</title>
+  <meta name="description" content="Beruhigende Gewitter-, Regen- und Windgeräusche zum Einschlafen – live im Browser erzeugt, einzeln mischbar, mit Sleep-Timer und offline nutzbar." />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gewitter" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/index.css" />
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+
+  <main class="app">
+    <header class="masthead">
+      <h1 class="title">Yukis Gewitter&shy;simulator</h1>
+      <p class="subtitle">Mische dir dein Gewitter – und schlaf gut.</p>
+    </header>
+
+    <!-- Wiedergabe -->
+    <section class="player" aria-label="Wiedergabe">
+      <div class="play-wrap">
+        <svg class="timer-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="timer-ring__track" cx="60" cy="60" r="56" />
+          <circle class="timer-ring__progress" id="timer-ring-progress" cx="60" cy="60" r="56" />
+        </svg>
+        <button id="play-toggle" class="play-btn" type="button" aria-pressed="false" aria-label="Abspielen">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+        </button>
+      </div>
+      <p class="status" id="status-text" aria-live="polite">Bereit</p>
+
+      <div class="master">
+        <label for="master-volume" class="master__label">Gesamtlautstärke</label>
+        <div class="master__row">
+          <svg class="master__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/></svg>
+          <input id="master-volume" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <output id="master-volume-value" for="master-volume" class="value">70</output>
+        </div>
+      </div>
+    </section>
+
+    <!-- Presets -->
+    <section class="presets" aria-labelledby="presets-heading">
+      <h2 id="presets-heading" class="section-title">Stimmungen</h2>
+      <div class="chips" id="preset-list" role="group" aria-label="Stimmung wählen"></div>
+    </section>
+
+    <!-- Klangebenen -->
+    <section class="layers" aria-labelledby="layers-heading">
+      <h2 id="layers-heading" class="section-title">Klangebenen</h2>
+      <div class="layer-grid" id="layer-grid"></div>
+    </section>
+
+    <!-- Sleep-Timer -->
+    <section class="timer card" aria-labelledby="timer-heading">
+      <div class="timer__head">
+        <h2 id="timer-heading" class="section-title section-title--inline">Sleep-Timer</h2>
+        <p class="timer__remaining" id="timer-remaining" aria-live="polite">Aus</p>
+      </div>
+      <div class="chips" id="timer-chips" role="group" aria-label="Timer-Dauer wählen">
+        <button type="button" class="chip" id="timer-off" data-minutes="0">Aus</button>
+        <button type="button" class="chip" id="timer-15" data-minutes="15">15 min</button>
+        <button type="button" class="chip" id="timer-30" data-minutes="30">30 min</button>
+        <button type="button" class="chip" id="timer-45" data-minutes="45">45 min</button>
+        <button type="button" class="chip" id="timer-60" data-minutes="60">1 h</button>
+        <button type="button" class="chip" id="timer-90" data-minutes="90">1,5 h</button>
+      </div>
+      <div class="timer__custom">
+        <label for="timer-custom" class="slider__label">Eigene Dauer <span id="timer-custom-value" class="value">30 min</span></label>
+        <input id="timer-custom" class="range" type="range" min="5" max="180" step="5" value="30" />
+        <button type="button" class="btn-ghost" id="timer-custom-start">Timer starten</button>
+      </div>
+      <p class="hint">In der letzten Minute wird sanft ausgeblendet, danach stoppt die Wiedergabe.</p>
+    </section>
+
+    <footer class="foot">
+      <p>Alle Klänge werden live erzeugt – keine Aufnahmen, keine Werbung, funktioniert offline.</p>
+    </footer>
+  </main>
+
+  <template id="layer-template">
+    <article class="layer card">
+      <header class="layer__head">
+        <span class="layer__icon" aria-hidden="true"></span>
+        <div class="layer__titles">
+          <h3 class="layer__name"></h3>
+          <p class="layer__desc"></p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="switch__input" />
+          <span class="switch__track"><span class="switch__thumb"></span></span>
+        </label>
+      </header>
+      <div class="layer__body">
+        <div class="slider">
+          <label class="slider__label"><span>Intensität</span> <output class="value value--intensity"></output></label>
+          <input class="range range--intensity" type="range" min="0" max="100" step="1" />
+        </div>
+        <div class="slider">
+          <label class="slider__label"><span>Lautstärke</span> <output class="value value--volume"></output></label>
+          <input class="range range--volume" type="range" min="0" max="100" step="1" />
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <audio id="audio-out" playsinline hidden></audio>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
