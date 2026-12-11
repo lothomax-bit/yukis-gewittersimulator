@@ -214,15 +214,7 @@ export class ThunderLayer extends Layer {
       const closeness = this._closeness();
       const clip = this._pickClip(closeness);
       this.lastClip = clip;
-      const pan = this._playClip(clip, at, closeness);
-
-      // At higher intensities, occasionally layer a softer distant rolling echo across the sky
-      if (this.intensity > 0.55 && Math.random() < lerp(0.15, 0.42, this.intensity) && this.clips.length > 1) {
-        const echoClip = this._pickClip(Math.max(0.1, closeness * 0.4));
-        if (echoClip !== clip) {
-          this._playClip(echoClip, at + rand(1.4, 3.2), Math.max(0.08, closeness * 0.35), 0.42, -pan * 0.7);
-        }
-      }
+      this._playClip(clip, at, closeness);
 
       this.nextStrike = at + this.meanGap() * rand(0.45, 1.55);
       return;
