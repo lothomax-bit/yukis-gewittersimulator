@@ -5,6 +5,7 @@
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test tests/*.test.js",
-    "previews": "node scripts/render-previews.mjs previews"
+    "previews": "node scripts/render-previews.mjs previews",
+    "alexa:render": "node scripts/render-alexa-audio.mjs"
   }
 }

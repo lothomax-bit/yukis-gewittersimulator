@@ -1,0 +1,43 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "de-DE": {
+          "summary": "Entspannende Gewitter-, Regen-, Wind- und Tropfengeräusche zum Einschlafen.",
+          "examplePhrases": [
+            "Alexa, starte Yukis Gewittersimulator",
+            "Alexa, sag Yukis Gewittersimulator, Sturmnacht für dreißig Minuten",
+            "Alexa, sag Yukis Gewittersimulator, ohne Donner"
+          ],
+          "keywords": [
+            "gewitter",
+            "regen",
+            "einschlafen",
+            "entspannung",
+            "sleep timer"
+          ],
+          "name": "Yukis Gewittersimulator",
+          "description": "Yukis Gewittersimulator spielt physikalisch synthetisierte Gewitter-, Regen-, Wind- und Tropfenklänge mit Stimmungs-Presets, wählbaren Oberflächen und Sleep-Timer mit sanftem Ausblenden."
+        }
+      },
+      "isAvailableWorldwide": false,
+      "testingInstructions": "Privater Skill im Entwicklungsmodus.",
+      "category": "RELAXATION_AND_AMBIENCE",
+      "distributionCountries": [
+        "DE",
+        "AT",
+        "CH"
+      ]
+    },
+    "apis": {
+      "custom": {
+        "interfaces": [
+          {
+            "type": "AUDIO_PLAYER"
+          }
+        ]
+      }
+    },
+    "manifestVersion": "1.0"
+  }
+}

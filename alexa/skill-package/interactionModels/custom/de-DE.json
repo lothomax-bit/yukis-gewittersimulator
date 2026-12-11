@@ -1,0 +1,423 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "yukis gewittersimulator",
+      "intents": [
+        {
+          "name": "PlayPresetIntent",
+          "slots": [
+            {
+              "name": "preset",
+              "type": "PresetType"
+            },
+            {
+              "name": "duration",
+              "type": "AMAZON.DURATION"
+            }
+          ],
+          "samples": [
+            "{preset}",
+            "spiel {preset}",
+            "spiele {preset}",
+            "starte {preset}",
+            "wechsle zu {preset}",
+            "wechsle auf {preset}",
+            "ich möchte {preset}",
+            "{preset} bitte",
+            "{preset} für {duration}",
+            "spiel {preset} für {duration}",
+            "spiele {preset} für {duration}",
+            "starte {preset} für {duration}",
+            "spiel {preset} mit timer {duration}"
+          ]
+        },
+        {
+          "name": "ToggleLayerIntent",
+          "slots": [
+            {
+              "name": "layer",
+              "type": "LayerType"
+            },
+            {
+              "name": "state",
+              "type": "ToggleState"
+            }
+          ],
+          "samples": [
+            "{state} {layer}",
+            "bitte {state} {layer}",
+            "schalte {layer} {state}",
+            "mach {layer} {state}",
+            "mach den {layer} {state}",
+            "mach die {layer} {state}",
+            "{layer} {state}",
+            "spiel {state} {layer}"
+          ]
+        },
+        {
+          "name": "AdjustLayerIntent",
+          "slots": [
+            {
+              "name": "layer",
+              "type": "LayerType"
+            },
+            {
+              "name": "direction",
+              "type": "AdjustmentDirection"
+            }
+          ],
+          "samples": [
+            "{direction} {layer}",
+            "bitte {direction} {layer}",
+            "etwas {direction} {layer}",
+            "mach {layer} {direction}",
+            "mach den {layer} {direction}",
+            "mach die {layer} {direction}",
+            "{layer} {direction}"
+          ]
+        },
+        {
+          "name": "SetSurfaceIntent",
+          "slots": [
+            {
+              "name": "surface",
+              "type": "SurfaceType"
+            }
+          ],
+          "samples": [
+            "tropfen auf {surface}",
+            "tropfen auf dem {surface}",
+            "tropfen auf der {surface}",
+            "tropfen auf das {surface}",
+            "tropfen ans {surface}",
+            "regen auf {surface}",
+            "regen auf dem {surface}",
+            "regen auf der {surface}",
+            "regen auf das {surface}",
+            "regen ans {surface}",
+            "oberfläche {surface}",
+            "wechsle auf {surface}",
+            "wechsle oberfläche auf {surface}"
+          ]
+        },
+        {
+          "name": "SetTimerIntent",
+          "slots": [
+            {
+              "name": "duration",
+              "type": "AMAZON.DURATION"
+            }
+          ],
+          "samples": [
+            "sleep timer {duration}",
+            "sleep timer auf {duration}",
+            "stell den sleep timer auf {duration}",
+            "stelle einen sleep timer auf {duration}",
+            "timer auf {duration}",
+            "stell den timer auf {duration}",
+            "für {duration}",
+            "spiel für {duration}",
+            "spiel noch {duration}",
+            "schalte in {duration} aus",
+            "blende in {duration} aus"
+          ]
+        },
+        {
+          "name": "CancelTimerIntent",
+          "slots": [],
+          "samples": [
+            "timer abbrechen",
+            "timer aus",
+            "sleep timer abbrechen",
+            "sleep timer aus",
+            "schalte den timer aus",
+            "kein timer",
+            "ohne timer",
+            "spiel endlos",
+            "endlos spielen"
+          ]
+        },
+        {
+          "name": "StatusIntent",
+          "slots": [],
+          "samples": [
+            "status",
+            "was läuft",
+            "was läuft gerade",
+            "welches preset läuft",
+            "wie lange läuft der timer noch",
+            "wie lange noch",
+            "restzeit"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StartOverIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOnIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOffIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ShuffleOnIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ShuffleOffIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.RepeatIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "PresetType",
+          "values": [
+            {
+              "id": "sommergewitter",
+              "name": {
+                "value": "sommergewitter",
+                "synonyms": [
+                  "gewitter",
+                  "normales gewitter",
+                  "sommer gewitter"
+                ]
+              }
+            },
+            {
+              "id": "landregen",
+              "name": {
+                "value": "sanfter landregen",
+                "synonyms": [
+                  "landregen",
+                  "sanfter regen",
+                  "leichter regen",
+                  "regen"
+                ]
+              }
+            },
+            {
+              "id": "fernes-grollen",
+              "name": {
+                "value": "fernes grollen",
+                "synonyms": [
+                  "fernes gewitter",
+                  "leises gewitter",
+                  "grollen",
+                  "donnergrollen"
+                ]
+              }
+            },
+            {
+              "id": "sturmnacht",
+              "name": {
+                "value": "sturmnacht",
+                "synonyms": [
+                  "sturm",
+                  "starkes gewitter",
+                  "heftiges gewitter",
+                  "unwetter"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LayerType",
+          "values": [
+            {
+              "id": "thunder",
+              "name": {
+                "value": "donner",
+                "synonyms": [
+                  "gewitter",
+                  "blitze",
+                  "donnergrollen",
+                  "grollen"
+                ]
+              }
+            },
+            {
+              "id": "rain",
+              "name": {
+                "value": "regen",
+                "synonyms": [
+                  "nieselregen",
+                  "platzregen"
+                ]
+              }
+            },
+            {
+              "id": "wind",
+              "name": {
+                "value": "wind",
+                "synonyms": [
+                  "sturm",
+                  "böen",
+                  "brise"
+                ]
+              }
+            },
+            {
+              "id": "drops",
+              "name": {
+                "value": "tropfen",
+                "synonyms": [
+                  "regentropfen",
+                  "prasseln"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ToggleState",
+          "values": [
+            {
+              "id": "off",
+              "name": {
+                "value": "aus",
+                "synonyms": [
+                  "ohne",
+                  "ausschalten",
+                  "deaktivieren",
+                  "weg"
+                ]
+              }
+            },
+            {
+              "id": "on",
+              "name": {
+                "value": "an",
+                "synonyms": [
+                  "mit",
+                  "ein",
+                  "einschalten",
+                  "aktivieren"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AdjustmentDirection",
+          "values": [
+            {
+              "id": "more",
+              "name": {
+                "value": "mehr",
+                "synonyms": [
+                  "stärker",
+                  "lauter",
+                  "heftiger",
+                  "höher"
+                ]
+              }
+            },
+            {
+              "id": "less",
+              "name": {
+                "value": "weniger",
+                "synonyms": [
+                  "schwächer",
+                  "leiser",
+                  "sanfter",
+                  "niedriger"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SurfaceType",
+          "values": [
+            {
+              "id": "glass",
+              "name": {
+                "value": "fenster",
+                "synonyms": [
+                  "glas",
+                  "fensterscheibe",
+                  "scheibe"
+                ]
+              }
+            },
+            {
+              "id": "metal",
+              "name": {
+                "value": "blechdach",
+                "synonyms": [
+                  "blech",
+                  "dach",
+                  "metall",
+                  "metalldach"
+                ]
+              }
+            },
+            {
+              "id": "puddle",
+              "name": {
+                "value": "pfütze",
+                "synonyms": [
+                  "regenrinne",
+                  "rinne",
+                  "pfütze und rinne",
+                  "pfützen"
+                ]
+              }
+            },
+            {
+              "id": "tarp",
+              "name": {
+                "value": "zeltplane",
+                "synonyms": [
+                  "zelt",
+                  "plane",
+                  "campingzelt"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
