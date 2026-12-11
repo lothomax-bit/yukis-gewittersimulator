@@ -311,3 +311,47 @@ updateTimerUI();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+
+/* ---------- PWA Install (One-Click Android/Desktop + iOS hint) ---------- */
+
+(() => {
+  const wrap = $('#install-wrap');
+  const btn = $('#install-btn');
+  const hint = $('#install-hint');
+  if (!wrap || !btn || !hint) return;
+
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (isStandalone) return;
+
+  let deferredPrompt = null;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  if (isIOS) {
+    wrap.hidden = false;
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    hint.hidden = true;
+    wrap.hidden = false;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    wrap.hidden = true;
+  });
+
+  btn.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      if (outcome === 'accepted') wrap.hidden = true;
+    } else if (isIOS) {
+      hint.textContent = 'Tippe unten in Safari auf Teilen (□↑) und dann auf „Zum Home-Bildschirm“.';
+      hint.hidden = !hint.hidden;
+    }
+  });
+})();
