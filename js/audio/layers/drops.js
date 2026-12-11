@@ -1,24 +1,30 @@
 import { Layer, lerp, rand, ramp } from './layer.js';
 
 /**
- * Verified Creative Commons 0 (Public Domain) recordings for all 4 drop surfaces
- * (sourced from Freesound CC0). Each surface is played through a seamless
- * dual-player crossfade engine with randomized offsets, subtle pitch variation,
- * and intensity-controlled low-pass filtering & gain.
+ * Isolated single-drop audio sprites (8 denoised, zero-background real CC0 drop
+ * impacts per surface, packed in 0.25 s slots with pure digital silence between slots).
+ * Total size across all 4 surfaces: ~100 KB.
  */
-const SURFACE_CLIPS = {
+const SURFACE_SPRITES = {
   glass: new URL('../../../assets/audio/drops-glass.mp3', import.meta.url).href,
   metal: new URL('../../../assets/audio/drops-metal.mp3', import.meta.url).href,
   tarp: new URL('../../../assets/audio/drops-tarp.mp3', import.meta.url).href,
   puddle: new URL('../../../assets/audio/drops-puddle.mp3', import.meta.url).href,
 };
 
+const N_SLOTS = 8;
+const SLOT_SEC = 0.25;
+const SLOT_OFFSET = 0.015;
+const SLOT_PLAY_DUR = 0.21;
+
 /**
- * Hybrid DropsLayer:
- * - Primary engine: real CC0 recordings for every surface (glass, metal, tarp, puddle)
- *   crossfaded seamlessly with randomized offsets (zero MP3 loop seams, instant smooth
- *   crossfade when switching surfaces).
- * - Automatic fallback: procedural AudioWorklet (`js/dsp/drops.js`) if assets fail to load.
+ * Hybrid DropsLayer (One-Shot Poisson Sample Engine):
+ * - Primary engine: triggers isolated real CC0 single-drop impacts on pure digital
+ *   silence (zero background noise, zero hiss, zero room tone) using a sample-accurate
+ *   Web Audio lookahead Poisson scheduler.
+ * - Intensity controls the real drop rate (~1.2 to ~16 drops/s) and subtle brightness.
+ * - Each drop is randomly varied in slot, playbackRate (size), stereo pan, and distance gain.
+ * - Automatic fallback: procedural AudioWorklet (`js/dsp/drops.js`) if sprites fail to load.
  */
 export class DropsLayer extends Layer {
   constructor(ctx, destination) {
@@ -41,37 +47,31 @@ export class DropsLayer extends Layer {
     this.node.connect(this.workletGain);
     this.workletGain.connect(this.input);
 
-    // 2. Hybrid real-sample branch (all 4 surfaces)
-    this.sampleHp = ctx.createBiquadFilter();
-    this.sampleHp.type = 'highpass';
-    this.sampleHp.frequency.value = 140;
-    this.sampleHp.Q.value = 0.7;
-
+    // 2. Shared output filter & gain for one-shot real drops
     this.sampleLp = ctx.createBiquadFilter();
     this.sampleLp.type = 'lowpass';
     this.sampleLp.frequency.value = this._cutoff();
-    this.sampleLp.Q.value = 0.7;
+    this.sampleLp.Q.value = 0.65;
 
     this.sampleGain = ctx.createGain();
     this.sampleGain.gain.value = 0;
 
-    this.sampleHp.connect(this.sampleLp);
     this.sampleLp.connect(this.sampleGain);
     this.sampleGain.connect(this.input);
 
     /** @type {Record<string, AudioBuffer>} */
     this.buffers = {};
-    this.nextGrainAt = 0;
-    /** @type {Set<{ src: AudioBufferSourceNode, env: GainNode, surface: string }>} */
-    this.activeGrains = new Set();
+    this.lastSlot = -1;
+    this.nextDropAt = 0;
+    /** @type {Set<AudioBufferSourceNode>} */
+    this.activeSources = new Set();
 
     this._syncMode(0.05);
-    this._loadAllClips();
+    this._loadAllSprites();
   }
 
-  async _loadAllClips() {
-    // Load the currently selected surface first so playback switches over immediately
-    const entries = Object.entries(SURFACE_CLIPS).sort(([a]) => (a === this.surface ? -1 : 1));
+  async _loadAllSprites() {
+    const entries = Object.entries(SURFACE_SPRITES).sort(([a]) => (a === this.surface ? -1 : 1));
     await Promise.allSettled(
       entries.map(async ([surface, url]) => {
         const res = await fetch(url);
@@ -79,7 +79,7 @@ export class DropsLayer extends Layer {
         const ab = await res.arrayBuffer();
         this.buffers[surface] = await this.ctx.decodeAudioData(ab);
         if (surface === this.surface) {
-          this._syncMode(0.3);
+          this._syncMode(0.2);
         }
       }),
     );
@@ -89,15 +89,23 @@ export class DropsLayer extends Layer {
     return Boolean(this.buffers[this.surface]);
   }
 
+  /** Drops per second controlled directly by the intensity slider. */
+  _dropRate() {
+    const mul = { glass: 1.0, metal: 0.9, puddle: 0.85, tarp: 1.15 }[this.surface] ?? 1.0;
+    return lerp(1.2, 15.5, this.intensity ** 1.35) * mul;
+  }
+
   _cutoff() {
-    return lerp(2600, 9800, this.intensity);
+    return lerp(5500, 11500, this.intensity);
   }
 
   _targetGain() {
-    return lerp(0.28, 0.96, this.intensity);
+    // Balanced headroom across all 4 surfaces
+    const surfGain = { glass: 0.78, metal: 0.68, puddle: 0.82, tarp: 0.78 }[this.surface] ?? 0.78;
+    return surfGain * lerp(0.75, 1.05, this.intensity);
   }
 
-  _syncMode(tc = 0.25) {
+  _syncMode(tc = 0.15) {
     if (!this.ctx || !this.workletGain) return;
     const useSample = this._useSample();
     ramp(this.ctx, this.workletGain.gain, useSample ? 0 : 1, tc);
@@ -107,109 +115,111 @@ export class DropsLayer extends Layer {
       enabled: this.enabled && !useSample,
       surface: this.surface,
     });
-    if (useSample && this.enabled) {
-      const hasCurrent = [...this.activeGrains].some((g) => g.surface === this.surface);
-      if (!hasCurrent) this.nextGrainAt = this.ctx.currentTime;
+    if (useSample && this.enabled && this.nextDropAt < this.ctx.currentTime) {
+      this.nextDropAt = this.ctx.currentTime + rand(0.02, 0.15);
     }
   }
 
-  /** Smoothly fade out any grains belonging to a previous surface. */
-  _fadeOutOtherSurfaces(fadeSec = 0.45) {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (const g of this.activeGrains) {
-      if (g.surface === this.surface) continue;
-      g.env.gain.cancelScheduledValues(now);
-      g.env.gain.setValueAtTime(g.env.gain.value, now);
-      g.env.gain.linearRampToValueAtTime(0, now + fadeSec);
-      try { g.src.stop(now + fadeSec + 0.05); } catch { /* already stopped */ }
-    }
-  }
-
-  applyIntensity(tc = 0.3) {
+  applyIntensity(tc = 0.25) {
     this.node?.port.postMessage({ intensity: this.intensity });
     if (this.ctx && this.sampleLp && this._useSample()) {
       ramp(this.ctx, this.sampleLp.frequency, this._cutoff(), tc);
       ramp(this.ctx, this.sampleGain.gain, this._targetGain(), tc);
+      // If rate increased sharply, pull the next drop closer
+      const maxWait = 1.5 / this._dropRate();
+      if (this.nextDropAt > this.ctx.currentTime + maxWait) {
+        this.nextDropAt = this.ctx.currentTime + rand(0.03, maxWait);
+      }
     }
   }
 
   onEnabledChange(on) {
-    this._syncMode(0.2);
+    this._syncMode(0.15);
     if (on && this._useSample()) {
-      const hasCurrent = [...this.activeGrains].some((g) => g.surface === this.surface);
-      if (!hasCurrent) this.nextGrainAt = this.ctx.currentTime;
+      this.nextDropAt = this.ctx.currentTime + rand(0.04, 0.2);
     }
   }
 
   setSurface(surface) {
-    const next = SURFACE_CLIPS[surface] ? surface : 'glass';
+    const next = SURFACE_SPRITES[surface] ? surface : 'glass';
     if (next === this.surface) return;
     this.surface = next;
-    this._fadeOutOtherSurfaces(0.45);
-    this._syncMode(0.25);
+    this.lastSlot = -1;
+    this._syncMode(0.15);
     if (this.enabled && this._useSample()) {
-      this.nextGrainAt = this.ctx.currentTime;
+      this.nextDropAt = this.ctx.currentTime + rand(0.03, 0.12);
     }
+  }
+
+  _scheduleDrop(buf, at) {
+    const { ctx } = this;
+    // Pick a random slot without repeating the exact same drop twice in a row
+    let slot = Math.floor(Math.random() * N_SLOTS);
+    if (slot === this.lastSlot) slot = (slot + 1 + Math.floor(Math.random() * (N_SLOTS - 1))) % N_SLOTS;
+    this.lastSlot = slot;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    // Size variation: small drops slightly higher, large drops slightly deeper
+    src.playbackRate.value = rand(0.82, 1.22);
+
+    const dist = Math.random(); // 0 = near, 1 = far
+    const gain = ctx.createGain();
+    gain.gain.value = lerp(0.9, 0.26, dist ** 0.8) * rand(0.85, 1.0);
+
+    let panner = null;
+    if (typeof ctx.createStereoPanner === 'function') {
+      panner = ctx.createStereoPanner();
+      panner.pan.value = rand(-0.85, 0.85);
+      src.connect(panner);
+      panner.connect(gain);
+    } else {
+      src.connect(gain);
+    }
+    gain.connect(this.sampleLp);
+
+    this.activeSources.add(src);
+    src.onended = () => {
+      this.activeSources.delete(src);
+      src.disconnect();
+      panner?.disconnect();
+      gain.disconnect();
+    };
+    const offset = slot * SLOT_SEC + SLOT_OFFSET;
+    const dur = Math.min(SLOT_PLAY_DUR, Math.max(0.05, buf.duration - offset));
+    src.start(at, offset, dur);
   }
 
   /**
-   * Schedule overlapping crossfaded segments from the active surface recording
-   * so playback is completely seamless (zero MP3 padding clicks) and never loops audibly.
+   * Lookahead Poisson scheduler (called ~10×/s): schedules all drops falling inside
+   * the next 160 ms window on the sample-accurate audio clock.
    */
   tick(now) {
     if (!this.enabled || !this._useSample()) return;
-    if (now + 0.35 < this.nextGrainAt) return;
-
     const buf = this.buffers[this.surface];
     if (!buf) return;
 
-    const rate = lerp(0.88, 1.08, this.intensity) * rand(0.96, 1.04);
-    const hasCurrent = [...this.activeGrains].some((g) => g.surface === this.surface);
-    const fadeIn = hasCurrent ? 2.2 : 0.45; // quick smooth entry on switch/start, long crossfade thereafter
-    const fadeOut = 2.2;
-    const playDur = 10.5;
-    const neededBufSec = playDur * rate;
-    const maxOffset = Math.max(0.1, buf.duration - neededBufSec - 0.25);
-    const offset = rand(0.08, maxOffset);
+    const horizon = now + 0.16;
+    if (this.nextDropAt < now - 0.1) this.nextDropAt = now + 0.02;
 
-    const startAt = Math.max(now + 0.03, this.nextGrainAt);
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.playbackRate.value = rate;
-
-    const env = this.ctx.createGain();
-    env.gain.setValueAtTime(0, startAt);
-    env.gain.linearRampToValueAtTime(1, startAt + fadeIn);
-    env.gain.setValueAtTime(1, startAt + playDur - fadeOut);
-    env.gain.linearRampToValueAtTime(0, startAt + playDur);
-
-    src.connect(env);
-    env.connect(this.sampleHp);
-
-    const grain = { src, env, surface: this.surface };
-    this.activeGrains.add(grain);
-    src.onended = () => {
-      this.activeGrains.delete(grain);
-      src.disconnect();
-      env.disconnect();
-    };
-    src.start(startAt, offset, neededBufSec + 0.05);
-
-    this.nextGrainAt = startAt + playDur - fadeOut;
+    const rate = this._dropRate();
+    let safety = 0;
+    while (this.nextDropAt <= horizon && safety++ < 12) {
+      this._scheduleDrop(buf, Math.max(now + 0.005, this.nextDropAt));
+      const dt = -Math.log(Math.max(1e-5, Math.random())) / rate;
+      this.nextDropAt += Math.max(0.018, dt);
+    }
   }
 
   stop() {
-    for (const g of this.activeGrains) {
-      try { g.src.stop(); } catch { /* already stopped */ }
-      g.src.disconnect();
-      g.env.disconnect();
+    for (const s of this.activeSources) {
+      try { s.stop(); } catch { /* already stopped */ }
+      s.disconnect();
     }
-    this.activeGrains.clear();
+    this.activeSources.clear();
     this.node?.disconnect();
     this.node = null;
     this.workletGain?.disconnect();
-    this.sampleHp?.disconnect();
     this.sampleLp?.disconnect();
     this.sampleGain?.disconnect();
   }
