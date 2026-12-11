@@ -17,17 +17,28 @@
             "sleep timer"
           ],
           "name": "Yukis Gewittersimulator",
-          "description": "Yukis Gewittersimulator spielt physikalisch synthetisierte Gewitter-, Regen-, Wind- und Tropfenklänge mit Stimmungs-Presets, wählbaren Oberflächen und Sleep-Timer mit sanftem Ausblenden."
+          "description": "Yukis Gewittersimulator spielt physikalisch synthetisierte Gewitter-, Regen-, Wind- und Tropfenklänge mit Stimmungs-Presets, wählbaren Oberflächen (Fenster, Blechdach, Pfütze, Zeltplane) und Sleep-Timer mit sanftem 60-Sekunden-Ausblenden.",
+          "smallIconUri": "https://lothomax-bit.github.io/yukis-gewittersimulator/alexa/skill-package/assets/icons/icon-108.png",
+          "largeIconUri": "https://lothomax-bit.github.io/yukis-gewittersimulator/alexa/skill-package/assets/icons/icon-512.png"
         }
       },
-      "isAvailableWorldwide": false,
-      "testingInstructions": "Privater Skill im Entwicklungsmodus.",
+      "isAvailableWorldwide": true,
+      "testingInstructions": "Starte den Skill mit 'Alexa, starte Yukis Gewittersimulator'. Teste danach z. B. 'Sturmnacht für dreißig Minuten', 'ohne Donner', 'Tropfen auf Blechdach', 'Pause', 'weiter' und 'Stopp'. Kein Account-Linking erforderlich.",
       "category": "RELAXATION_AND_AMBIENCE",
-      "distributionCountries": [
-        "DE",
-        "AT",
-        "CH"
-      ]
+      "distributionCountries": []
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "de-DE": {
+          "privacyPolicyUrl": "https://lothomax-bit.github.io/yukis-gewittersimulator/alexa/privacy.html",
+          "termsOfUseUrl": "https://lothomax-bit.github.io/yukis-gewittersimulator/alexa/privacy.html"
+        }
+      }
     },
     "apis": {
       "custom": {
