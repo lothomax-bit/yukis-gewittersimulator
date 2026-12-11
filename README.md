@@ -37,18 +37,18 @@ npm run previews  # rendert WAV-Hörproben aller Ebenen nach previews/
 | Ebene | Modell |
 |---|---|
 | Regen | 4-Schichten-Hybrid (100 % prozedural): physikalische Nahtropfen (Impact + verzögerter Splash + größen-gekoppelte Minnaert-Blase), O(1) Filtered-Velvet-Noise-Prasseln im Mittelbereich, ko-modulierte Stereo-Regenwand („Boiling“-Modulation, kohärenter Tiefton-Körper) sowie ziehende Regenbänder, warmer Außenhall und Luftabsorption |
-| Tropfen | **Hybrid:** Pfütze & Regenrinne nutzt echte Public-Domain-Aufnahmen mit nahtlosem Dual-Player-Crossfade, zufälligen Offsets, Pitch- & Tiefpass-Steuerung über den Intensitätsregler; Fenster, Blechdach und Zeltplane laufen prozedural im AudioWorklet (Modal-Resonatoren) |
-| Donner | **Hybrid:** 5 echte Public-Domain-Donneraufnahmen (Nah-Einschläge bis fernes Grollen), pro Einschlag prozedural variiert über Abspielgeschwindigkeit, distanzabhängige Luftabsorptions-Tiefpassfilterung, Sub-Bass-Wärme, Stereo-Panning und optionale Fernechos; automatischer Fallback auf prozedurale Web-Worker-Synthese (`js/dsp/thunder.js`) |
+| Tropfen | **Hybrid:** Alle 4 Oberflächen (Fenster, Blechdach, Zeltplane, Pfütze & Regenrinne) nutzen echte, gemeinfreie (CC0) Stereo-Aufnahmen mit nahtlosem Dual-Player-Crossfade, zufälligen Offsets, weichem Oberflächen-Wechsel sowie intensitätsgesteuertem Tiefpass & Tempo; automatischer Fallback auf prozedurale AudioWorklet-Synthese (`js/dsp/drops.js`) |
+| Donner | **Hybrid:** 5 echte Public-Domain-Donneraufnahmen (7,5–9,5 s mit natürlichem Ausklingen), pro Einschlag prozedural variiert über Abspielgeschwindigkeit, distanzabhängige Luftabsorptions-Tiefpassfilterung, Sub-Bass-Wärme und Stereo-Panning; automatischer Fallback auf prozedurale Web-Worker-Synthese (`js/dsp/thunder.js`) |
 | Wind | Resonante Rauschbänder mit Zufallsböen (100 % prozedural) |
 
-> **Audio-Lizenzen:** Die kompakten MP3-Aufnahmen in `assets/audio/` stammen aus gemeinfreien (Public Domain) Aufnahmen von `pdsounds.org` über Wikimedia Commons.
+> **Audio-Lizenzen:** Alle MP3-Aufnahmen in `assets/audio/` (~1,1 MB gesamt) sind gemeinfrei (**Public Domain / CC0**): Donneraufnahmen von `pdsounds.org` (Wikimedia Commons), Tropfen-Oberflächen (`drops-glass`, `drops-metal`, `drops-tarp`, `drops-puddle`) von Freesound (CC0).
 
 ## Aufbau
 
 ```
 index.html            Markup
 css/index.css         Design-System
-assets/audio/*.mp3    Public-Domain-Aufnahmen für Donner & Pfütze (~890 KB gesamt)
+assets/audio/*.mp3    Public-Domain/CC0-Aufnahmen für Donner & alle 4 Tropfen-Oberflächen (~1,1 MB)
 js/app.js             UI ↔ Zustand ↔ Audio
 js/state.js           Defaults, Presets, Speicherung
 js/timer.js           Sleep-Timer-Logik (DOM-frei, getestet)
