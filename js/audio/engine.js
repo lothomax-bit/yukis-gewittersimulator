@@ -1,21 +1,23 @@
-import { createNoiseBuffers } from './noise.js';
-import { RainLayer } from './layers/rain.js';
-import { WindLayer } from './layers/wind.js';
+import { WorkletLayer } from './layers/worklet-layer.js';
 import { ThunderLayer } from './layers/thunder.js';
-import { DropsLayer } from './layers/drops.js';
 
-const LAYER_CLASSES = {
-  thunder: ThunderLayer,
-  rain: RainLayer,
-  wind: WindLayer,
-  drops: DropsLayer,
+/** Generators are mixed with headroom; this brings the result to a useful level. */
+const MAKEUP_GAIN = 2.5;
+
+const LAYER_FACTORIES = {
+  thunder: (ctx, dest) => new ThunderLayer(ctx, dest),
+  rain: (ctx, dest) => new WorkletLayer(ctx, dest, 'rain'),
+  wind: (ctx, dest) => new WorkletLayer(ctx, dest, 'wind'),
+  drops: (ctx, dest) => new WorkletLayer(ctx, dest, 'drops'),
 };
 
 /**
  * AudioEngine owns the AudioContext and the master chain:
  *
- *   layers → compressor → masterGain → fadeGain → analyser → destination
+ *   layers → compressor → masterGain (+makeup) → limiter → fadeGain → analyser → destination
  *
+ * - rain, wind, drops are generated sample-by-sample in an AudioWorklet
+ *   (js/dsp/*), thunder strikes are rendered in a Web Worker
  * - masterGain: user's overall volume (v²)
  * - fadeGain:   start/stop fades and the sleep-timer fade-out (independent of
  *               the user's volume, so moving the slider never breaks a fade)
@@ -30,23 +32,25 @@ export class AudioEngine {
     this.playing = false;
     this.fading = false;
     this._tick = null;
+    this._ready = null;
   }
 
   get isPlaying() { return this.playing; }
 
-  /** Lazily build the audio graph (must happen after a user gesture). */
+  /** Lazily build the audio graph (must be triggered by a user gesture). */
   _ensure() {
-    if (this.ctx) return;
+    if (this._ready) return this._ready;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx({ latencyHint: 'playback' });
     this.ctx = ctx;
+    ctx.resume(); // inside the gesture – required on iOS
 
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -16;
-    this.compressor.knee.value = 12;
-    this.compressor.ratio.value = 4;
-    this.compressor.attack.value = 0.01;
-    this.compressor.release.value = 0.4;
+    this.compressor.threshold.value = -14;
+    this.compressor.knee.value = 10;
+    this.compressor.ratio.value = 3;
+    this.compressor.attack.value = 0.005;
+    this.compressor.release.value = 0.3;
 
     this.masterGain = ctx.createGain();
     this.fadeGain = ctx.createGain();
@@ -54,15 +58,28 @@ export class AudioEngine {
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
 
-    this.compressor.connect(this.masterGain).connect(this.fadeGain).connect(this.analyser).connect(ctx.destination);
+    // brick-wall-ish limiter: the makeup gain may push peaks over 0 dBFS
+    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -3;
+    this.limiter.knee.value = 0;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.15;
 
-    const noise = createNoiseBuffers(ctx);
-    for (const [id, Cls] of Object.entries(LAYER_CLASSES)) {
-      const layer = new Cls(ctx, noise, this.compressor);
-      layer.start();
-      this.layers[id] = layer;
-    }
-    this._applyAll();
+    this.compressor.connect(this.masterGain).connect(this.limiter).connect(this.fadeGain)
+      .connect(this.analyser).connect(ctx.destination);
+
+    this._ready = ctx.audioWorklet
+      .addModule(new URL('./worklet/storm-processor.js', import.meta.url))
+      .then(() => {
+        for (const [id, make] of Object.entries(LAYER_FACTORIES)) {
+          const layer = make(ctx, this.compressor);
+          layer.start();
+          this.layers[id] = layer;
+        }
+        this._applyAll();
+      });
+    return this._ready;
   }
 
   _applyAll() {
@@ -75,26 +92,28 @@ export class AudioEngine {
     if (!this.ctx) return;
     const g = this.masterGain.gain;
     g.cancelScheduledValues(this.ctx.currentTime);
-    g.setTargetAtTime(v * v, this.ctx.currentTime, 0.08);
+    g.setTargetAtTime(v ** 1.5 * MAKEUP_GAIN, this.ctx.currentTime, 0.08);
   }
 
-  /** @param {string} id @param {{enabled?: boolean, intensity?: number, volume?: number}} s */
+  /** @param {string} id @param {{enabled?: boolean, intensity?: number, volume?: number, surface?: string}} s */
   setLayer(id, s, instant = false) {
     this.settings.layers[id] = { ...this.settings.layers[id], ...s };
     const layer = this.layers[id];
     if (!layer) return;
     if (s.volume !== undefined) layer.setVolume(s.volume);
     if (s.intensity !== undefined) layer.setIntensity(s.intensity);
+    if (s.surface !== undefined && layer.setSurface) layer.setSurface(s.surface);
     if (s.enabled !== undefined) layer.setEnabled(s.enabled, instant ? 0.05 : 1.5);
   }
 
   async play() {
-    this._ensure();
+    const ready = this._ensure();
     const { ctx } = this;
     // iOS: allow playback with the silent switch on / screen locked
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* unsupported */ }
-    await ctx.resume();
     this._startKeepAlive();
+    await ctx.resume();
+    await ready;
 
     this.fading = false;
     const g = this.fadeGain.gain;

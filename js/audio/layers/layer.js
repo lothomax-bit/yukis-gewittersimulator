@@ -4,18 +4,16 @@
  * Signal chain:  [internal nodes] → input → enableGain → volumeGain → destination
  *
  * - enableGain fades between 0 and 1 when the layer is toggled (no clicks).
- * - volumeGain follows the user's volume slider (perceptual curve v²).
+ * - volumeGain follows the user's volume slider (perceptual curve v^1.5).
  * - intensity changes the character of the sound and is interpreted by subclasses.
  */
 export class Layer {
   /**
    * @param {AudioContext} ctx
-   * @param {{white: AudioBuffer, pink: AudioBuffer, brown: AudioBuffer}} noise
    * @param {AudioNode} destination
    */
-  constructor(ctx, noise, destination) {
+  constructor(ctx, destination) {
     this.ctx = ctx;
-    this.noise = noise;
     this.enabled = false;
     this.volume = 0.5;
     this.intensity = 0.5;
@@ -24,7 +22,7 @@ export class Layer {
     this.enableGain = ctx.createGain();
     this.enableGain.gain.value = 0;
     this.volumeGain = ctx.createGain();
-    this.volumeGain.gain.value = this.volume ** 2;
+    this.volumeGain.gain.value = this.volume ** 1.5;
 
     this.input.connect(this.enableGain).connect(this.volumeGain).connect(destination);
     /** @type {AudioScheduledSourceNode[]} */
@@ -44,7 +42,7 @@ export class Layer {
 
   setVolume(v) {
     this.volume = clamp01(v);
-    ramp(this.ctx, this.volumeGain.gain, this.volume ** 2, 0.15);
+    ramp(this.ctx, this.volumeGain.gain, this.volume ** 1.5, 0.15);
   }
 
   setIntensity(v) {
