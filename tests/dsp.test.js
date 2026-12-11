@@ -41,6 +41,22 @@ test('rain: finite, never clips, gets louder with intensity', () => {
   assert.ok(levels[1] > levels[0] && levels[2] > levels[1], levels.join(', '));
 });
 
+test('rain: deterministic per seed and stereo-decorrelated overall', () => {
+  const a = run(new RainGen(SR, 17), 1);
+  const b = run(new RainGen(SR, 17), 1);
+  assert.equal(a.L[12345], b.L[12345]);
+  assert.equal(a.R[23456], b.R[23456]);
+  // Overall stereo correlation should be moderate (neither mono nor out-of-phase)
+  let dot = 0, eL = 0, eR = 0;
+  for (let i = 0; i < a.L.length; i++) {
+    dot += a.L[i] * a.R[i];
+    eL += a.L[i] * a.L[i];
+    eR += a.R[i] * a.R[i];
+  }
+  const corr = dot / (Math.sqrt(eL * eR) + 1e-12);
+  assert.ok(corr > 0.05 && corr < 0.85, `stereo correlation ${corr.toFixed(3)} out of natural range`);
+});
+
 test('wind: finite and audible', () => {
   const g = new WindGen(SR, 2);
   const m = measure(...Object.values(run(g, 3)));
