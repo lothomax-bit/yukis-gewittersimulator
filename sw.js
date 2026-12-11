@@ -1,5 +1,5 @@
 /* Service worker: cache-first for the app shell → fully usable offline. */
-const CACHE = 'gewitter-v2';
+const CACHE = 'gewitter-v3';
 const ASSETS = [
   './',
   'index.html',
