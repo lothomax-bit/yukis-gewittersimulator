@@ -1,6 +1,6 @@
 import { AudioEngine } from './audio/engine.js';
 import { SleepTimer, formatRemaining } from './timer.js';
-import { LAYERS, PRESETS, loadState, saveState, applyPreset } from './state.js';
+import { LAYERS, PRESETS, SURFACES, loadState, saveState, applyPreset } from './state.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -53,9 +53,34 @@ function renderLayers() {
     intensity.addEventListener('input', () => updateLayer(def.id, { intensity: intensity.value / 100 }));
     volume.addEventListener('input', () => updateLayer(def.id, { volume: volume.value / 100 }));
 
-    ui.layers[def.id] = { node, toggle, intensity, volume, intOut, volOut };
+    let surfaceBtns = null;
+    if (def.id === 'drops') surfaceBtns = renderSurfacePicker(node, def);
+
+    ui.layers[def.id] = { node, toggle, intensity, volume, intOut, volOut, surfaceBtns };
     grid.append(node);
   }
+}
+
+/** Segmented control to choose what the drops fall on. */
+function renderSurfacePicker(node, def) {
+  const wrap = document.createElement('div');
+  wrap.className = 'segmented';
+  wrap.setAttribute('role', 'radiogroup');
+  wrap.setAttribute('aria-label', `${def.name}: Oberfläche`);
+  const btns = {};
+  for (const sf of SURFACES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'segmented__btn';
+    b.id = `layer-${def.id}-surface-${sf.id}`;
+    b.setAttribute('role', 'radio');
+    b.textContent = sf.name;
+    b.addEventListener('click', () => updateLayer(def.id, { surface: sf.id }));
+    wrap.append(b);
+    btns[sf.id] = b;
+  }
+  $('.layer__body', node).prepend(wrap);
+  return btns;
 }
 
 function renderPresets() {
@@ -98,6 +123,9 @@ function syncUI() {
     l.volOut.textContent = Math.round(s.volume * 100);
     setRangeFill(l.intensity);
     setRangeFill(l.volume);
+    if (l.surfaceBtns) {
+      for (const [sid, b] of Object.entries(l.surfaceBtns)) b.setAttribute('aria-checked', String(s.surface === sid));
+    }
   }
   const mv = $('#master-volume');
   mv.value = Math.round(state.master * 100);
