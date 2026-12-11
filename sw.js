@@ -1,5 +1,5 @@
 /* Service worker: cache-first for the app shell → fully usable offline. */
-const CACHE = 'gewitter-v6';
+const CACHE = 'gewitter-v7';
 const ASSETS = [
   './',
   'index.html',
@@ -20,12 +20,20 @@ const ASSETS = [
   'js/audio/layers/layer.js',
   'js/audio/layers/worklet-layer.js',
   'js/audio/layers/thunder.js',
+  'js/audio/layers/drops.js',
   'js/dsp/util.js',
   'js/dsp/reverb.js',
   'js/dsp/rain.js',
   'js/dsp/wind.js',
   'js/dsp/drops.js',
   'js/dsp/thunder.js',
+  'assets/audio/thunder-1.mp3',
+  'assets/audio/thunder-2.mp3',
+  'assets/audio/thunder-3.mp3',
+  'assets/audio/thunder-4.mp3',
+  'assets/audio/thunder-5.mp3',
+  'assets/audio/puddle-1.mp3',
+  'assets/audio/puddle-2.mp3',
 ];
 
 self.addEventListener('install', (e) => {

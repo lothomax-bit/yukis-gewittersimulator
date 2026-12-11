@@ -1,5 +1,6 @@
 import { WorkletLayer } from './layers/worklet-layer.js';
 import { ThunderLayer } from './layers/thunder.js';
+import { DropsLayer } from './layers/drops.js';
 
 /** Generators are mixed with headroom; this brings the result to a useful level. */
 const MAKEUP_GAIN = 2.5;
@@ -8,7 +9,7 @@ const LAYER_FACTORIES = {
   thunder: (ctx, dest) => new ThunderLayer(ctx, dest),
   rain: (ctx, dest) => new WorkletLayer(ctx, dest, 'rain'),
   wind: (ctx, dest) => new WorkletLayer(ctx, dest, 'wind'),
-  drops: (ctx, dest) => new WorkletLayer(ctx, dest, 'drops'),
+  drops: (ctx, dest) => new DropsLayer(ctx, dest),
 };
 
 /**
