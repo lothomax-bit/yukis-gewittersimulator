@@ -36,7 +36,7 @@ npm run previews  # rendert WAV-Hörproben aller Ebenen nach previews/
 
 | Ebene | Modell |
 |---|---|
-| Regen | Tausende einzelne Tropfen-Einschläge pro Sekunde (gefilterte Rausch-Klicks mit zufälliger Größe/Helligkeit/Position), teils mit Minnaert-Blasen-„Plink“, plus Körper-, Fern- und Zisch-Band und kurzer Außenhall |
+| Regen | 4-Schichten-Hybrid: physikalische Nahtropfen (Impact + verzögerter Splash + größen-gekoppelte Minnaert-Blase), O(1) Filtered-Velvet-Noise-Prasseln im Mittelbereich, ko-modulierte Stereo-Regenwand („Boiling“-Modulation, kohärenter Tiefton-Körper) sowie ziehende Regenbänder, warmer Außenhall und Luftabsorption |
 | Tropfen | Einschlag-Klick regt Modal-Resonatoren des Materials an (Glas, Blech, Zeltplane) bzw. Blasen-Resonanz (Pfütze, Regenrinne) |
 | Donner | Physikalisch inspiriert: verzweigter Blitzkanal aus Hunderten Segmenten, jedes sendet eine N-Welle; Laufzeit, 1/r-Dämpfung, Luftabsorption und Abstrahlrichtung ergeben Krachen → Knistern → Grollen; dazu Geländeechos, Grollbett und langer Hall |
 | Wind | Resonante Rauschbänder mit Zufallsböen |

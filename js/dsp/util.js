@@ -48,6 +48,23 @@ export class Smoother {
   }
 }
 
+/** Lightweight one-pole lowpass filter (allocation-free). */
+export class OnePoleLP {
+  constructor(fc = 1000, sr = 48000) {
+    this.y = 0;
+    this.k = 1;
+    this.set(fc, sr);
+  }
+  set(fc, sr) {
+    this.k = onePoleCoef(Math.min(fc, sr * 0.45), sr);
+  }
+  reset() { this.y = 0; }
+  process(x) {
+    this.y += (x - this.y) * this.k;
+    return this.y;
+  }
+}
+
 /** Pink noise (Paul Kellet, refined). */
 export class Pink {
   constructor(rng) {
