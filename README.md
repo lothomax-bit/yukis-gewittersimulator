@@ -52,12 +52,14 @@ assets/audio/*.mp3    Public-Domain/CC0-Assets für Donner & 4 Tropfen-Oberfläc
 js/app.js             UI ↔ Zustand ↔ Audio
 js/state.js           Defaults, Presets, Speicherung
 js/timer.js           Sleep-Timer-Logik (DOM-frei, getestet)
+js/telemetry.js       Anonymer Nutzungs-/Install-Zähler (Client)
 js/audio/engine.js    AudioContext, Master-Kette, Fades
 js/audio/worklet/     AudioWorklet-Prozessor (Regen, Wind, Tropfen)
 js/audio/thunder-worker.js  Fallback-Renderer für Donner im Hintergrund
 js/audio/layers/*.js  Ebenen-Steuerung (Hybrid-Donner, Hybrid-Tropfen, Worklet)
 js/dsp/*.js           reine DSP (läuft im Browser und in Node)
 scripts/              Hörproben-Renderer
+telemetry/            Eigener Cloudflare-Worker + D1-Zähler inkl. Dashboard
 sw.js                 Offline-Cache
 ```
 
