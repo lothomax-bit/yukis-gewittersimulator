@@ -1,5 +1,5 @@
 /* Service worker: cache-first for the app shell → fully usable offline. */
-const CACHE = 'gewitter-v10';
+const CACHE = 'gewitter-v11';
 const ASSETS = [
   './',
   'index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   'js/app.js',
   'js/state.js',
   'js/timer.js',
+  'js/telemetry.js',
   'js/audio/engine.js',
   'js/audio/thunder-worker.js',
   'js/audio/worklet/storm-processor.js',

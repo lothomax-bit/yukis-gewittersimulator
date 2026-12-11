@@ -1,16 +1,18 @@
 import { AudioEngine } from './audio/engine.js';
 import { SleepTimer, formatRemaining } from './timer.js';
 import { LAYERS, PRESETS, SURFACES, loadState, saveState, applyPreset } from './state.js';
+import { createTelemetry, TELEMETRY_ENDPOINT } from './telemetry.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
 let state = loadState();
 const engine = new AudioEngine($('#audio-out'));
 const timer = new SleepTimer();
+const telemetry = createTelemetry({ endpoint: TELEMETRY_ENDPOINT });
 let activeTimerMinutes = 0;
 
 /* Expose for debugging / automated checks */
-window.__gewitter = { engine, timer, get state() { return state; } };
+window.__gewitter = { engine, timer, telemetry, get state() { return state; } };
 
 /* ---------- Rendering ---------- */
 
@@ -174,6 +176,7 @@ function anyLayerOn() { return Object.values(state.layers).some((l) => l.enabled
 async function play() {
   if (!anyLayerOn()) setStatus('Tipp: Schalte mindestens eine Klangebene ein.');
   await engine.play();
+  telemetry.trackPlay();
   reflectPlaying();
 }
 
@@ -307,6 +310,7 @@ engine.settings.master = state.master;
 for (const [id, s] of Object.entries(state.layers)) engine.settings.layers[id] = { ...s };
 syncUI();
 updateTimerUI();
+telemetry.trackSessionStart();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -341,6 +345,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     wrap.hidden = true;
+    telemetry.trackInstall();
   });
 
   btn.addEventListener('click', async () => {
