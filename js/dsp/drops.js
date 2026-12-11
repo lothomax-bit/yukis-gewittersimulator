@@ -21,18 +21,30 @@ const MAX_VOICES = 160;
 const MAX_MODES = 3;
 const TWO_PI = Math.PI * 2;
 
-/** One noise component: enveloped white noise through an SVF. */
+/** One noise component: enveloped white noise through an SVF with optional soft attack. */
 class NoiseBurst {
-  constructor() { this.svf = new SVF(); this.env = 0; this.mul = 0; this.mode = 1; this.delay = 0; }
+  constructor() {
+    this.svf = new SVF();
+    this.env = 0; this.mul = 0; this.mode = 1; this.delay = 0;
+    this.att = 1; this.attStep = 1;
+  }
   /** mode: 0 lowpass, 1 bandpass (unity peak), 2 highpass */
-  set(amp, tau, fc, q, mode, delay, sr) {
+  set(amp, tau, fc, q, mode, delay, sr, attackMs = 0) {
     this.env = amp; this.mul = decayMul(tau, sr); this.mode = mode; this.delay = delay;
     this.svf.reset(); this.svf.set(fc, q, sr);
+    if (attackMs > 0) {
+      this.att = 0;
+      this.attStep = 1 / Math.max(1, Math.round((attackMs * sr) / 1000));
+    } else {
+      this.att = 1;
+      this.attStep = 1;
+    }
   }
   next(noise) {
     if (this.env < 1e-5) return 0;
     if (this.delay > 0) { this.delay--; return 0; }
-    this.svf.process(noise * this.env);
+    if (this.att < 1) this.att = Math.min(1, this.att + this.attStep);
+    this.svf.process(noise * this.env * this.att);
     this.env *= this.mul;
     return this.mode === 0 ? this.svf.lp : this.mode === 2 ? this.svf.hp : this.svf.bp * this.svf.k;
   }
@@ -63,7 +75,7 @@ export class DropsGen {
     this.active = new Int32Array(MAX_VOICES);
     this.nActive = 0;
     this.pan = new Float32Array(2);
-    this.reverb = new FDNReverb(sr, { t60: 0.55, size: 0.48, damping: 3200 });
+    this.reverb = new FDNReverb(sr, { t60: 0.52, size: 0.45, damping: 2800 });
     this.rv = new Float32Array(2);
     this.next = 0;
     this.nextGutter = 0;
@@ -79,11 +91,11 @@ export class DropsGen {
 
   setIntensity(v) {
     const x = (this.intensity = clamp01(v));
-    const mul = { glass: 1.6, metal: 1.2, puddle: 1.25, tarp: 2.4 }[this.surface];
+    const mul = { glass: 1.6, metal: 1.2, puddle: 0.85, tarp: 2.4 }[this.surface];
     this.rate = lerp(1.2, 16, x ** 1.2) * mul;
-    this.gutterPeriod = lerp(1.8, 0.45, x);
+    this.gutterPeriod = lerp(2.4, 0.75, x);
     // level-matched so every surface is about equally loud (measured)
-    this.surfaceGain = { glass: 1.7, metal: 1.25, puddle: 0.38, tarp: 1.5 }[this.surface];
+    this.surfaceGain = { glass: 1.7, metal: 1.25, puddle: 0.78, tarp: 1.5 }[this.surface];
   }
 
   _alloc(delaySamples = 0) {
@@ -121,8 +133,8 @@ export class DropsGen {
     v.exMul = decayMul(0.0004, sr);
   }
 
-  /** Smoothly attacked, optionally delayed Minnaert air bubble ("bloop/plip"). */
-  _bubble(v, amp, f0, tau, rise, delayMs = 0, attackMs = 1.0) {
+  /** Smoothly attacked, optionally delayed Minnaert air bubble ("plip"). */
+  _bubble(v, amp, f0, tau, rise, delayMs = 0, attackMs = 0.8) {
     const ms = this.sr / 1000;
     v.bDelay = Math.round(delayMs * ms);
     v.phase = 0;
@@ -146,19 +158,17 @@ export class DropsGen {
     }
   }
 
-  /** Soft Worthington-jet rebound micro-bubbles for water surfaces (no foil clicks). */
-  _waterRebound(count, pan, amp, dull) {
+  /** Subtle secondary wet splashlet for water surfaces (no foil clicks, no cartoon bloops). */
+  _waterRebound(pan, amp, dull) {
     const r = this.rng, sr = this.sr, ms = sr / 1000;
-    for (let i = 0; i < count; i++) {
-      const v = this._alloc(Math.round(lerp(28, 105, r()) * ms));
-      if (!v) return;
-      this._pan(v, Math.max(-1, Math.min(1, pan + (r() - 0.5) * 0.2)));
-      const f0 = lerp(1100, 2600, r()) * lerp(0.8, 1, dull);
-      const tau = lerp(0.005, 0.011, r());
-      this._bubble(v, amp * lerp(0.09, 0.2, r()), f0, tau, lerp(1.2, 1.45, r()), 0, 0.9);
-      v.body.set(amp * 0.06, lerp(0.002, 0.005, r()), lerp(500, 900, r()), 0.6, 0, 0, sr);
-      v.life = v.delay + Math.round(55 * ms);
+    const v = this._alloc(Math.round(lerp(32, 95, r()) * ms));
+    if (!v) return;
+    this._pan(v, Math.max(-1, Math.min(1, pan + (r() - 0.5) * 0.18)));
+    v.splash.set(amp * 0.14, lerp(0.004, 0.009, r()), lerp(1400, 2600, r()) * dull, 0.5, 1, 0, sr, 1.0);
+    if (r() < 0.5) {
+      this._bubble(v, amp * 0.11, lerp(1150, 2100, r()) * dull, lerp(0.0035, 0.0065, r()), lerp(1.16, 1.3, r()), 0.5, 0.7);
     }
+    v.life = v.delay + Math.round(45 * ms);
   }
 
   spawn() {
@@ -196,18 +206,18 @@ export class DropsGen {
         break;
       }
       case 'puddle': {
-        // Soft water-on-water impact: warm low-passed plop + prominent rising
-        // Minnaert bubble + very gentle water spray (no sharp high-freq clicks!)
-        v.body.set(amp * 0.32, lerp(0.0035, 0.008, size), lerp(280, 620, 1 - size), 0.65, 0, 0, sr);
-        v.splash.set(amp * 0.11, lerp(0.005, 0.014, size), lerp(1100, 2300, r()) * dull, 0.55, 1, Math.round(lerp(1.5, 4.5, r()) * ms), sr);
-        if (r() < 0.88) {
-          const f0 = lerp(650, 2100, 1 - size * 0.8) * lerp(0.85, 1.15, r());
-          const tau = lerp(0.008, 0.02, size) * lerp(0.85, 1.2, r());
-          const rise = lerp(1.25, 1.6, r());
-          this._bubble(v, amp * lerp(0.32, 0.58, r()), f0, tau, rise, lerp(0.8, 2.6, r()), lerp(0.9, 1.6, r()));
+        // Natural wet water-on-water "plitsch": soft low water thump + gentle wet
+        // splash + natural short Minnaert water plip (balanced between noise & tone)
+        v.body.set(amp * 0.24, lerp(0.003, 0.007, size), lerp(320, 620, 1 - size * 0.6), 0.6, 0, 0, sr, 0.9);
+        v.splash.set(amp * 0.34, lerp(0.008, 0.018, size), lerp(1500, 2900, r()) * dull, 0.5, 1, Math.round(lerp(1.0, 3.2, r()) * ms), sr, 1.4);
+        if (r() < 0.62) {
+          const f0 = lerp(800, 1850, 1 - size * 0.7) * lerp(0.86, 1.14, r());
+          const tau = lerp(0.0045, 0.0095, size);
+          const rise = lerp(1.18, 1.34, r());
+          this._bubble(v, amp * lerp(0.14, 0.26, r()), f0, tau, rise, lerp(0.8, 2.2, r()), 0.85);
         }
-        lifeMs = 115;
-        if (size > 0.25 && r() < 0.45) this._waterRebound(1 + (r() < 0.35 ? 1 : 0), pan, amp, dull);
+        lifeMs = 95;
+        if (size > 0.3 && r() < 0.4) this._waterRebound(pan, amp, dull);
         break;
       }
       case 'tarp': {
@@ -224,19 +234,21 @@ export class DropsGen {
     if (micro) this._micro(micro, pan, amp, dull);
   }
 
-  /** Gutter drip into a puddle (semi-regular, deeper "bloop" + rebound droplet). */
+  /** Gutter drip into a puddle (calm, deeper wet "plop" + natural short bubble). */
   spawnGutter() {
     const r = this.rng, sr = this.sr, ms = sr / 1000;
     const v = this._alloc();
     if (!v) return;
-    const amp = lerp(0.6, 0.9, r());
+    const amp = lerp(0.55, 0.85, r());
     const pan = 0.38 + (r() - 0.5) * 0.12;
     this._pan(v, pan);
-    v.body.set(amp * 0.38, lerp(0.006, 0.012, r()), lerp(240, 480, r()), 0.65, 0, 0, sr);
-    v.splash.set(amp * 0.14, lerp(0.008, 0.018, r()), lerp(1000, 2200, r()), 0.55, 1, Math.round(lerp(2, 5, r()) * ms), sr);
-    this._bubble(v, amp * lerp(0.45, 0.65, r()), lerp(420, 920, r()), lerp(0.014, 0.026, r()), lerp(1.22, 1.48, r()), lerp(1.0, 2.8, r()), lerp(1.2, 2.0, r()));
-    v.life = Math.round(160 * ms);
-    if (r() < 0.7) this._waterRebound(1 + (r() < 0.3 ? 1 : 0), pan, amp * 0.85, 0.9);
+    v.body.set(amp * 0.28, lerp(0.005, 0.01, r()), lerp(280, 520, r()), 0.65, 0, 0, sr, 1.0);
+    v.splash.set(amp * 0.36, lerp(0.01, 0.022, r()), lerp(1300, 2600, r()), 0.5, 1, Math.round(lerp(1.2, 3.8, r()) * ms), sr, 1.6);
+    if (r() < 0.85) {
+      this._bubble(v, amp * lerp(0.18, 0.3, r()), lerp(540, 1050, r()), lerp(0.007, 0.013, r()), lerp(1.18, 1.34, r()), lerp(1.0, 2.5, r()), 1.0);
+    }
+    v.life = Math.round(130 * ms);
+    if (r() < 0.55) this._waterRebound(pan, amp * 0.85, 0.9);
   }
 
   process(L, R, n) {
